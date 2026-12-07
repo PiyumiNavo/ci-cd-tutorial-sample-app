@@ -2,6 +2,7 @@ from flask import json, jsonify
 from app import app
 from app import db
 from app.models import Menu
+import os
 
 @app.route('/')
 def home():
@@ -17,3 +18,8 @@ def menu():
         body = { "error": "Sorry, the service is not available today." }
         status = 404
     return jsonify(body), status
+
+@app.route('/version')
+def version():
+    commit = os.environ.get('RENDER_GIT_COMMIT', 'local')
+    return jsonify({"version": "1.1.0", "commit": commit[:7]})
