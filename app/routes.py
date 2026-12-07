@@ -25,4 +25,4 @@ def menu():
 @app.route('/version')
 def version():
     commit = os.environ.get('RENDER_GIT_COMMIT', 'local')
-    return jsonify({"version": "1.1.2", "commit": commit[:7]})
+    return jsonify({"version": "1.1.3", "commit": commit[:7]})
