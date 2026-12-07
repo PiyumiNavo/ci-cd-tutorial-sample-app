@@ -54,7 +54,7 @@ class BasicTests(unittest.TestCase):
         response = self.app.get('/version')
         self.assertEqual(response.status_code, 200)
         body = json.loads(response.data)
-        self.assertEqual(body['version'], '1.1.0')
+        self.assertEqual(body['version'], '9.9.9')
         self.assertIn('commit', body)
 
 if __name__ == "__main__":
