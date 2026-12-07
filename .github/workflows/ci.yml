@@ -50,3 +50,65 @@ jobs:
         run: |
           curl --fail --silent --show-error -X POST "$DEPLOY_HOOK"
           echo "Staging deployment triggered successfully."
+
+  smoke-test:
+    name: Smoke test staging
+    needs: deploy
+    runs-on: ubuntu-latest
+    env:
+      STAGING_URL: ${{ vars.STAGING_URL || secrets.STAGING_URL }}
+
+    steps:
+      - name: Verify STAGING_URL variable is configured
+        run: |
+          if [ -z "$STAGING_URL" ]; then
+            echo "ERROR: STAGING_URL repository variable is not set (e.g. https://your-app.onrender.com)."
+            exit 1
+          fi
+          echo "Staging URL: $STAGING_URL"
+
+      - name: Wait until staging is running this commit
+        run: |
+          EXPECTED="${GITHUB_SHA::7}"
+          echo "Waiting for $STAGING_URL/version to report commit $EXPECTED"
+          # Render builds the image and may cold-start the free instance: allow up to ~12 minutes.
+          for i in $(seq 1 48); do
+            COMMIT=$(curl -s --max-time 60 "$STAGING_URL/version" \
+              | python3 -c 'import json,sys; print(json.load(sys.stdin).get("commit",""))' 2>/dev/null || true)
+            echo "Attempt $i: staging reports commit '${COMMIT}'"
+            if [ "$COMMIT" = "$EXPECTED" ]; then
+              echo "Staging is running commit $EXPECTED"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "ERROR: staging did not report commit $EXPECTED in time. Check the deploy log in Render."
+          exit 1
+
+      - name: Check endpoints on the live app
+        run: |
+          python3 - <<'EOF'
+          import json, os, sys, urllib.request, urllib.error
+
+          base = os.environ["STAGING_URL"].rstrip("/")
+
+          def get(path):
+              try:
+                  with urllib.request.urlopen(base + path, timeout=60) as r:
+                      return r.status, json.load(r)
+              except urllib.error.HTTPError as e:
+                  return e.code, None
+
+          checks = [
+              ("/", lambda s, b: s == 200 and b.get("status") == "ok"),
+              ("/menu", lambda s, b: s == 200 and "today_special" in b),
+              ("/version", lambda s, b: s == 200 and b.get("version") == "1.1.0"),
+          ]
+          failed = False
+          for path, ok in checks:
+              status, body = get(path)
+              passed = body is not None and ok(status, body)
+              print(f"{'PASS' if passed else 'FAIL'}  GET {path} -> {status} {body}")
+              failed |= not passed
+          sys.exit(1 if failed else 0)
+          EOF
