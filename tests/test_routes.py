@@ -1,3 +1,5 @@
+from app.models import Menu
+from app import app, db
 import os
 import sys
 import unittest
@@ -5,10 +7,9 @@ import unittest
 import json
 
 # Add parent directory to path for import
-sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), os.pardir))
+sys.path.append(os.path.join(os.path.dirname(
+    os.path.realpath(__file__)), os.pardir))
 
-from app import app, db
-from app.models import Menu
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 TEST_DB = os.path.join(BASE_DIR, 'test.db')
@@ -49,13 +50,14 @@ class BasicTests(unittest.TestCase):
         body = json.loads(response.data)
         self.assertTrue('today_special' in body)
         self.assertEqual(body['today_special'], test_name)
-    
+
     def test_version(self):
         response = self.app.get('/version')
         self.assertEqual(response.status_code, 200)
         body = json.loads(response.data)
-        self.assertEqual(body['version'], '1.1.0')
+        self.assertEqual(body['version'], '1.1.1')
         self.assertIn('commit', body)
+
 
 if __name__ == "__main__":
     unittest.main()
